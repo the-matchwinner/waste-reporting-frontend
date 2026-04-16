@@ -30,6 +30,11 @@ const yellowIcon = new L.Icon({
   iconSize: [32, 32],
 });
 
+const blueIcon = new L.Icon({
+  iconUrl: "https://maps.google.com/mapfiles/ms/icons/blue-dot.png",
+  iconSize: [32, 32],
+});
+
 /* ---------------- HELPERS ---------------- */
 
 function MapController({ setMap }) {
@@ -49,7 +54,7 @@ function ClickHandler({ setTempMarker }) {
 
 /* ---------------- MAIN ---------------- */
 
-export default function MapView({ user }) {
+export default function MapView({ user, setUser }) {
   const INDIA_CENTER = [22.5937, 78.9629];
 
   const [map, setMap] = useState(null);
@@ -64,42 +69,19 @@ export default function MapView({ user }) {
 
   const role = user?.role || "public";
 
-  /* ---------------- ADD MARKER + DUPLICATE DETECTION ---------------- */
+  /* ---------------- ADD MARKER ---------------- */
 
   const addMarker = (position, level) => {
-    const threshold = 0.001;
-    let found = false;
-
-    const updated = markers.map((m) => {
-      const distance =
-        Math.abs(m.position.lat - position.lat) +
-        Math.abs(m.position.lng - position.lng);
-
-      if (distance < threshold) {
-        found = true;
-        return {
-          ...m,
-          reports: (m.reports || 1) + 1,
-        };
-      }
-      return m;
-    });
-
-    if (found) {
-      setMarkers(updated);
-    } else {
-      setMarkers([
-        ...markers,
-        {
-          id: Date.now(),
-          position,
-          level,
-          status: "pending",
-          reports: 1,
-        },
-      ]);
-    }
-
+    setMarkers([
+      ...markers,
+      {
+        id: Date.now(),
+        position,
+        level,
+        status: "pending",
+        reports: 1,
+      },
+    ]);
     setTempMarker(null);
   };
 
@@ -117,7 +99,7 @@ export default function MapView({ user }) {
   const progress =
     total === 0 ? 0 : Math.round((completed / total) * 100);
 
-  /* ---------------- HEATMAP (FIXED) ---------------- */
+  /* ---------------- HEATMAP ---------------- */
 
   useEffect(() => {
     if (!map) return;
@@ -130,27 +112,12 @@ export default function MapView({ user }) {
           m.level === "high" ? 1.5 :
           m.level === "medium" ? 1.0 : 0.5;
 
-        const multiplier = m.reports || 1;
-
-        return [
-          m.position.lat,
-          m.position.lng,
-          base * multiplier,
-        ];
+        return [m.position.lat, m.position.lng, base];
       });
 
       const layer = window.L.heatLayer(points, {
         radius: 40,
         blur: 25,
-        minOpacity: 0.5,
-        gradient: {
-          0.2: "green",
-          0.4: "yellow",
-          0.6: "orange",
-          0.8: "red",
-          1.0: "#800000",
-        },
-        
       });
 
       layer.addTo(map);
@@ -171,7 +138,6 @@ export default function MapView({ user }) {
   /* ---------------- CONTROLS ---------------- */
 
   const locateMe = () => {
-    if (!map) return;
     navigator.geolocation.getCurrentPosition((pos) => {
       setPreviousPosition(map.getCenter());
       map.setView([pos.coords.latitude, pos.coords.longitude], 15);
@@ -179,19 +145,25 @@ export default function MapView({ user }) {
   };
 
   const resetView = () => {
-    if (map) map.setView(INDIA_CENTER, 5);
+    map.setView(INDIA_CENTER, 5);
   };
 
   const goBack = () => {
-    if (map && previousPosition) {
-      map.setView(previousPosition, 13);
-    }
+    if (previousPosition) map.setView(previousPosition, 13);
+  };
+
+  /* ---------------- ICON LOGIC ---------------- */
+
+  const getIcon = (m) => {
+    if (m.level === "high") return redIcon;
+    if (m.level === "medium") return yellowIcon;
+    return greenIcon;
   };
 
   /* ---------------- UI ---------------- */
 
   return (
-    <div style={{ display: "flex", height: "100vh" }}>
+    <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
 
       {/* SIDEBAR */}
       <div style={{
@@ -201,81 +173,64 @@ export default function MapView({ user }) {
         padding: "20px",
         display: "flex",
         flexDirection: "column",
-        gap: "15px"
+        gap: "12px"
       }}>
         <h2>Dashboard</h2>
 
-        <p>Total Reports: {total}</p>
+        <p>Role: {role}</p>
+        <p>Total: {total}</p>
 
-        {/* PROGRESS */}
         <div>
           <h4>Progress</h4>
-          <div style={{
-            background: "#334155",
-            borderRadius: "10px",
-            overflow: "hidden"
-          }}>
+          <div style={{ background: "#334155", borderRadius: "10px" }}>
             <div style={{
               width: `${progress}%`,
               background: "green",
-              color: "white",
               textAlign: "center",
-              padding: "5px"
+              padding: "4px"
             }}>
               {progress}%
             </div>
           </div>
         </div>
 
-        <div>
-          <h4>Status</h4>
-          <p>Pending: {pending}</p>
-          <p>Claimed: {claimed}</p>
-          <p>Completed: {completed}</p>
-        </div>
+        <p>Pending: {pending}</p>
+        <p>Claimed: {claimed}</p>
+        <p>Done: {completed}</p>
 
-        <div>
-          <h4>Garbage Levels</h4>
-          <p>High: {high}</p>
-          <p>Medium: {medium}</p>
-          <p>Low: {low}</p>
-        </div>
+        <p>🔴 {high} | 🟡 {medium} | 🟢 {low}</p>
 
-        <button onClick={() => setHeatmapOn(!heatmapOn)}>
-          Toggle Heatmap
+        <button onClick={() => setHeatmapOn(!heatmapOn)}>Heatmap</button>
+        <button onClick={locateMe}>Locate</button>
+        <button onClick={resetView}>Reset</button>
+        <button onClick={goBack}>Back</button>
+
+        <button onClick={() => setMapStyle("default")}>Default</button>
+        <button onClick={() => setMapStyle("dark")}>Dark</button>
+        <button onClick={() => setMapStyle("terrain")}>Terrain</button>
+
+        <button
+          style={{ background: "red", color: "white" }}
+          onClick={() => {
+            localStorage.removeItem("user");
+            setUser(null);
+          }}
+        >
+          Logout
         </button>
-
-        <div>
-          <button onClick={() => setMapStyle("default")}>Default</button>
-          <button onClick={() => setMapStyle("dark")}>Dark</button>
-          <button onClick={() => setMapStyle("terrain")}>Terrain</button>
-        </div>
       </div>
 
-      {/* MAP AREA */}
-      <div style={{ flex: 1, position: "relative" }}>
-
-        {/* CONTROLS */}
-        <div style={{ position: "absolute", left: 10, bottom: 20, zIndex: 1000 }}>
-          <button onClick={goBack}>Go Back</button><br />
-          <button onClick={resetView}>Reset</button><br />
-          <button onClick={locateMe}>Locate Me</button>
-        </div>
-
-        <MapContainer
-          center={INDIA_CENTER}
-          zoom={5}
-          style={{ height: "100%", width: "100%" }}
-        >
+      {/* MAP */}
+      <div style={{ flex: 1 }}>
+        <MapContainer center={INDIA_CENTER} zoom={5} style={{ height: "100%" }}>
           <MapController setMap={setMap} />
           <TileLayer url={getTileUrl()} />
           <ClickHandler setTempMarker={setTempMarker} />
 
-          {/* TEMP MARKER */}
+          {/* TEMP MARKER (BLUE) */}
           {tempMarker && (
-            <Marker position={tempMarker} icon={yellowIcon}>
+            <Marker position={tempMarker} icon={blueIcon}>
               <Popup>
-                <p>Select intensity:</p>
                 <button onClick={() => addMarker(tempMarker, "low")}>Low</button>
                 <button onClick={() => addMarker(tempMarker, "medium")}>Medium</button>
                 <button onClick={() => addMarker(tempMarker, "high")}>High</button>
@@ -285,20 +240,9 @@ export default function MapView({ user }) {
 
           {/* FINAL MARKERS */}
           {markers.map((m) => (
-            <Marker
-              key={m.id}
-              position={m.position}
-              icon={
-                m.status === "completed"
-                  ? greenIcon
-                  : m.status === "claimed"
-                  ? yellowIcon
-                  : redIcon
-              }
-            >
+            <Marker key={m.id} position={m.position} icon={getIcon(m)}>
               <Popup>
-                <p>Level: {m.level}</p>
-                <p>Status: {m.status}</p>
+                <p>{m.level}</p>
 
                 {role === "volunteer" && (
                   <>
@@ -309,9 +253,7 @@ export default function MapView({ user }) {
                             x.id === m.id ? { ...x, status: "claimed" } : x
                           )
                         )
-                      }>
-                        Claim
-                      </button>
+                      }>Claim</button>
                     )}
 
                     {m.status === "claimed" && (
@@ -321,9 +263,7 @@ export default function MapView({ user }) {
                             x.id === m.id ? { ...x, status: "completed" } : x
                           )
                         )
-                      }>
-                        Mark Done
-                      </button>
+                      }>Done</button>
                     )}
                   </>
                 )}
