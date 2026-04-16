@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { getReports } from "../api";
+import { useState, useEffect } from "react";
+import { getReports } from "../api"; 
+import ReportForm from "./ReportForm"; 
+import ReportCard from "../components/ReportCard"; 
 
 export default function MapPage() {
   const [reports, setReports] = useState([]);
