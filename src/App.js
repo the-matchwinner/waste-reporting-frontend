@@ -1,19 +1,22 @@
-import { useState, useEffect } from "react";
-import MapView from "./components/MapView";
-import Login from "./components/Login";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+
+import MapPage from "./pages/MapPage";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Navbar from "./components/Navbar";
 
 function App() {
-  const [user, setUser] = useState(null);
+  return (
+    <BrowserRouter>
+      <Navbar />
 
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) setUser(JSON.parse(savedUser));
-  }, []);
+      <Routes>
+        <Route path="/" element={<MapPage />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+      </Routes>
 
-  return user ? (
-    <MapView user={user} />
-  ) : (
-    <Login setUser={setUser} />
+    </BrowserRouter>
   );
 }
 
