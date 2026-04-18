@@ -1,4 +1,5 @@
-const BASE_URL = "http://localhost:8080";
+// Use the dynamically injected API URL during build/deploy, or fallback to local java dev server
+const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8081";
 
 export const login = async (data) => {
   const res = await fetch(`${BASE_URL}/auth/login`, {

@@ -4,6 +4,7 @@ import MapPage from "./pages/MapPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Navbar from "./components/Navbar";
+import ReportForm from "./pages/ReportForm";
 
 function App() {
   return (
